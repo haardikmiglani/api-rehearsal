@@ -2,7 +2,7 @@
 
 Turn an OpenAPI spec, cURL example or API guide into a Python test kit with Claude, ChatGPT or Codex. Review each request before you run it, then inspect the response alongside it.
 
-[Download the offline demo](https://raw.githubusercontent.com/haardikmiglani/api-rehearsal/main/downloads/inventory-demo.zip) · [Connect your assistant](#connect-your-assistant) · [Example plan](example.json)
+[Open API Rehearsal](https://www.haardik.in/tools/api-rehearsal) · [Download the offline demo](https://raw.githubusercontent.com/haardikmiglani/api-rehearsal/main/downloads/inventory-demo.zip) · [Connect your assistant](#connect-your-assistant) · [Example plan](example.json)
 
 ![Inventory test results with the HTTP request and response side by side](docs/inspector.png)
 

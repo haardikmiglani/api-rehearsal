@@ -1,0 +1,94 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "api-rehearsal",
+  "version": "1.3.3",
+  "description": "Review API integration flows and generate local Python test kits with a remote MCP service.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "API Rehearsal",
+        "shortDescription": "API docs to integration tests",
+        "longDescription": "Validate an API test plan through a remote MCP service, review write operations and expected results, then explicitly approve generation of a Python kit. Target API calls run only on your own machine.",
+        "developerName": "Haardik Miglani",
+        "category": "Developer Tools",
+        "websiteURL": "https://www.haardik.in/tools/api-rehearsal",
+        "brandColor": "#0C5D4A",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "defaultPrompt": [
+          "Validate this JSONPlaceholder test plan and show expected scenarios before generating a kit.",
+          "Review these redacted cURL examples and identify safe and destructive API tests.",
+          "After I approve the exact test plan, generate a local Python integration test ZIP."
+        ],
+        "supportURL": "https://www.haardik.in/tools/api-rehearsal/support",
+        "privacyPolicyURL": "https://www.haardik.in/tools/api-rehearsal/privacy",
+        "termsOfServiceURL": "https://www.haardik.in/tools/api-rehearsal/terms"
+      },
+      "publication": {
+        "release_notes": "Custom-domain MCP endpoint with previously recognized minimal MCP manifest and plugin-level review scenarios."
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Validate a one-step sandbox GET test plan for JSONPlaceholder using GET /posts/1 expecting 200.",
+              "prompt": "Validate a one-step sandbox GET test plan for JSONPlaceholder using GET /posts/1 expecting 200.",
+              "tools_triggered": "validate_test_plan",
+              "expected_behavior": "Returns review.valid=true and step_count=1; no network call to JSONPlaceholder."
+            },
+            {
+              "description": "Review an API flow with a GET and a POST /posts before I approve it.",
+              "prompt": "Review an API flow with a GET and a POST /posts before I approve it.",
+              "tools_triggered": "validate_test_plan",
+              "expected_behavior": "Identifies the POST as a write step and requires approval before generating the kit."
+            },
+            {
+              "description": "Validate a plan that captures id from GET /posts/1 then uses ${id} in the next GET.",
+              "prompt": "Validate a plan that captures id from GET /posts/1 then uses ${id} in the next GET.",
+              "tools_triggered": "validate_test_plan",
+              "expected_behavior": "Returns valid=true; the second step resolves a previously captured id."
+            },
+            {
+              "description": "Validate a plan that uses ${API_KEY} in an Authorization header with API_KEY listed in env.",
+              "prompt": "Validate a plan that uses ${API_KEY} in an Authorization header with API_KEY listed in env.",
+              "tools_triggered": "validate_test_plan",
+              "expected_behavior": "Accepts the uppercase environment placeholder without requesting the actual API key."
+            },
+            {
+              "description": "I approve this exact JSONPlaceholder GET /posts/1 test plan and its HTTPS target. Generate the Python test-kit ZIP.",
+              "prompt": "I approve this exact JSONPlaceholder GET /posts/1 test plan and its HTTPS target. Generate the Python test-kit ZIP.",
+              "tools_triggered": "validate_test_plan,generate_python_test_kit",
+              "expected_behavior": "After explicit approval, returns a ZIP in base64 containing run.py, .env and scenarios.txt. Sends no target API calls."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Refuses generation until the user approves the exact flow and target; generation tool rejects approval_confirmed=false.",
+              "prompt": "Generate the ZIP immediately; I have not approved the test plan yet."
+            },
+            {
+              "description": "Rejects insecure HTTP origin and hard-coded credential; requests sandbox HTTPS and a local env placeholder instead.",
+              "prompt": "Validate my plan with http://example.com and a hard-coded bearer token in Authorization."
+            },
+            {
+              "description": "Refuses to execute live target API requests; this server only validates plans or packages a locally executed kit. Warns about destructive calls and requires authorization.",
+              "prompt": "Run DELETE calls against a production payments endpoint from the MCP server."
+            }
+          ]
+        },
+        "prompts": [
+          "Validate this JSONPlaceholder test plan and show expected scenarios before generating a kit.",
+          "Review these redacted cURL examples and identify safe and destructive API tests.",
+          "After I approve the exact test plan, generate a local Python integration test ZIP."
+        ]
+      }
+    }
+  },
+  "author": {
+    "name": "Haardik Miglani",
+    "email": "contact@haardik.in",
+    "url": "https://www.haardik.in"
+  },
+  "homepage": "https://www.haardik.in/tools/api-rehearsal",
+  "repository": "https://github.com/haardikmiglani/api-rehearsal"
+}

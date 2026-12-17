@@ -1,0 +1,10 @@
+{
+  "title": "Inventory lookup",
+  "origin": "demo",
+  "env": [],
+  "steps": [
+    {"name":"List stock","method":"GET","path":"/items","status":200,"save":{"id":"items.0.id"}},
+    {"name":"Check first item","method":"GET","path":"/items/${id}","status":200,"equals":{"stock":12}},
+    {"name":"Unknown item","method":"GET","path":"/items/missing","status":404,"equals":{"error":"Unknown item"}}
+  ]
+}

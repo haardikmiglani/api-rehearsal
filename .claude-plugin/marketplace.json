@@ -1,0 +1,12 @@
+{
+  "name": "haardik-tools",
+  "metadata": {"description": "Developer tools by Haardik Miglani for reviewing and testing API integrations."},
+  "owner": {"name": "Haardik Miglani"},
+  "plugins": [
+    {
+      "name": "api-rehearsal",
+      "source": "./plugins/api-rehearsal",
+      "description": "Review integration test flows and generate a local Python HTTP inspector."
+    }
+  ]
+}

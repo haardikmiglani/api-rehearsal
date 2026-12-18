@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "slug": "api-rehearsal",
+  "howToSteps": [
+    {
+      "title": "Share a sample",
+      "detail": "Attach a redacted API guide, OpenAPI spec or cURL example to the prompt in your assistant."
+    },
+    {
+      "title": "Review the plan",
+      "detail": "Check each URL, expected result and side effect. Approve only the steps you intend to run."
+    },
+    {
+      "title": "Run locally",
+      "detail": "Read scenarios.txt, add sandbox credentials to .env if needed and launch run.py. Each click on Run flow repeats the requests, including writes."
+    }
+  ],
+  "faqs": [
+    {
+      "question": "Can I run tests on this page?",
+      "answer": "Download the demo or generate a kit with your assistant. Python runs the inspector on your computer. Select Run flow to send the requests."
+    },
+    {
+      "question": "What can I safely share?",
+      "answer": "Use synthetic examples. Keep access tokens, cookies, populated .env files and raw traces out of chat. Test only systems you have permission to access."
+    },
+    {
+      "question": "What does the hosted MCP server do?",
+      "answer": "The remote MCP validates redacted test plans and generates a downloadable Python kit. It does not run test requests against your target API. The local Python inspector sends requests only when you explicitly start its flow."
+    }
+  ]
+}

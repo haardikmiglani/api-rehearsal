@@ -81,3 +81,7 @@ Review the target and any writes. After approval, extract the kit, add sandbox c
 **Privacy** · The hosted MCP processes your plan. Keep secrets out of chat and use placeholders. Running a kit can change real data.
 
 [Support](https://www.haardik.in/tools/api-rehearsal/support) · [Privacy](https://www.haardik.in/tools/api-rehearsal/privacy) · [Terms](https://www.haardik.in/tools/api-rehearsal/terms) · [Claude plugin license](plugins/api-rehearsal/LICENSE)
+
+## Website content source
+
+The API Rehearsal page on [haardik.in](https://www.haardik.in/tools/api-rehearsal) reads its setup steps and FAQs from [`site/tool-page.json`](site/tool-page.json). The site refreshes that public file every five minutes, so edit it in this repository to update those sections.

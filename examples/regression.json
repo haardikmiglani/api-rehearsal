@@ -1,0 +1,37 @@
+{
+  "title": "Inventory lookup",
+  "origin": "demo",
+  "env": [],
+  "steps": [
+    {
+      "name": "List stock",
+      "method": "GET",
+      "path": "/items",
+      "status": 200,
+      "save": {
+        "id": "items.0.id"
+      }
+    },
+    {
+      "name": "Check stock type",
+      "method": "GET",
+      "path": "/items/${id}",
+      "status": 200,
+      "equals": {
+        "stock": 12
+      },
+      "types": {
+        "stock": "string"
+      }
+    },
+    {
+      "name": "Check stock value",
+      "method": "GET",
+      "path": "/items/${id}",
+      "status": 200,
+      "equals": {
+        "stock": 13
+      }
+    }
+  ]
+}

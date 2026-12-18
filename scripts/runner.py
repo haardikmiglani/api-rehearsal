@@ -1,3 +1,5 @@
+import argparse
+import os
 import http.client
 import json
 import re
@@ -12,13 +14,97 @@ PLAN = None
 LOCK = threading.Lock()
 
 
+TYPES = {"null": type(None), "boolean": bool, "number": (int, float),
+         "integer": int, "string": str, "array": list, "object": dict}
+RESERVED = {"host", "content-length", "transfer-encoding", "connection", "proxy-authorization",
+            "accept-encoding", "upgrade", "te", "trailer"}
+AUTH = {"authorization", "cookie", "api-key", "x-api-key", "x-auth-token"}
+
+
+def check_path(path):
+    if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
+            or re.search(r"[\x00-\x20\x7f#\\]|%0[ad]", path, re.I)):
+        raise ValueError("Use one relative URL path starting with / and encode spaces")
+
+
+def check_headers(headers, template=False):
+    if not isinstance(headers, dict) or len(headers) > 20:
+        raise ValueError("Provide up to 20 HTTP headers")
+    seen = set()
+    for key, value in headers.items():
+        name = key.lower()
+        if (not re.fullmatch(r"[a-z0-9-]{1,70}", name) or name in RESERVED or name in seen
+                or not isinstance(value, str) or len(value) > 2048 or re.search(r"[\x00-\x1f\x7f]", value)):
+            raise ValueError("Invalid, duplicate or reserved HTTP header")
+        if template and name in AUTH and not re.fullmatch(
+                r"(?:[A-Za-z][A-Za-z0-9_-]*[ =])?\$\{[A-Z][A-Z0-9_]*\}", value):
+            raise ValueError("Use an uppercase .env placeholder for credentials")
+        seen.add(name)
+
+
 def field(data, path):
-    for key in path.split("."):
-        data = data[int(key)] if isinstance(data, list) else data[key]
-    return data
+    try:
+        for key in path.split("."):
+            if isinstance(data, list) and key.isdecimal():
+                data = data[int(key)]
+            elif isinstance(data, dict):
+                data = data[key]
+            else:
+                raise KeyError(key)
+        return data
+    except (KeyError, IndexError, ValueError) as exc:
+        raise ValueError(f"{path} missing or wrong container type") from exc
 
 
-def run(origin, values):
+def equal_json(a, b):
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(equal_json(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(equal_json(x, y) for x, y in zip(a, b))
+    return a == b and isinstance(a, bool) == isinstance(b, bool)
+
+
+def compare(data, step):
+    for path, kind in step.get("types", {}).items():
+        actual = field(data, path)
+        if not isinstance(actual, TYPES[kind]) or (isinstance(actual, bool) and kind != "boolean"):
+            found = next(k for k, t in TYPES.items() if isinstance(actual, t))
+            raise ValueError(f"{path} expected {kind}, received {found}")
+    for path, expected in step.get("equals", {}).items():
+        actual = field(data, path)
+        if not equal_json(actual, expected):
+            # Keep arbitrary response strings and objects out of CI diagnostics.
+            def describe(value):
+                if isinstance(value, (str, list, dict)):
+                    return {str: "string", list: "array", dict: "object"}[type(value)]
+                return json.dumps(value)
+            if isinstance(actual, (str, list, dict)) and type(actual) is type(expected):
+                raise ValueError(f"{path} {describe(actual)} mismatch (inspect locally)")
+            raise ValueError(f"{path} expected {describe(expected)}, received {describe(actual)}")
+
+
+def exchange(target, step, body, headers, timeout, retries, result):
+    client = http.client.HTTPSConnection if target.scheme == "https" else http.client.HTTPConnection
+    attempts = 1 + (retries if step["method"] in ("GET", "HEAD", "OPTIONS") else 0)
+    for attempt in range(1, attempts + 1):
+        result["attempts"] = attempt
+        connection = client(target.netloc, timeout=timeout)
+        try:
+            connection.request(step["method"], step["path"], body, headers)
+            response = connection.getresponse()
+            if (response.status == step["status"] or response.status not in (502, 503, 504)
+                    or attempt == attempts):
+                return response, response.read(1048577)
+        except (TimeoutError, ConnectionError, http.client.IncompleteRead):
+            if attempt == attempts:
+                raise
+        finally:
+            connection.close()
+        time.sleep(0.2 * 2 ** (attempt - 1))
+
+
+def run(origin, values, timeout=15, retries=0):
+    values = dict(values)
     target = urlsplit(origin)
     secrets = list(values.values())
     results = []
@@ -34,8 +120,7 @@ def run(origin, values):
 
     for step in PLAN["steps"]:
         start = time.monotonic()
-        result = dict(state="Failed", request="", response="", detail="")
-        connection = None
+        result = dict(attempts=0, state="Failed", request="", response="", detail="")
         try:
             s = expand(step)
             body = json.dumps(s["json"]) if "json" in s else None
@@ -44,18 +129,16 @@ def run(origin, values):
                 headers.update({"Content-Type": "application/json", "Content-Length": str(len(body))})
             elif s["method"] in ("POST", "PUT", "PATCH"):
                 headers["Content-Length"] = "0"
-            headers.update(s.get("headers", {}))
-            if any(k.lower() in ("host", "content-length", "transfer-encoding")
-                   for k in s.get("headers", {})):
-                raise ValueError("Reserved HTTP header")
+            check_path(s["path"])
+            check_headers(s.get("headers", {}))
+            for key, value in s.get("headers", {}).items():
+                if key.lower() == "content-type":
+                    headers.pop("Content-Type", None)
+                headers[key] = value
             result["request"] = (f'{s["method"]} {s["path"]} HTTP/1.1\n' +
                                  "".join(f"{k}: {v}\n" for k, v in headers.items()) +
                                  "\n" + (body or ""))
-            client = http.client.HTTPSConnection if target.scheme == "https" else http.client.HTTPConnection
-            connection = client(target.netloc, timeout=15)
-            connection.request(s["method"], s["path"], body, headers)
-            r = connection.getresponse()
-            raw = r.read(1048577)
+            r, raw = exchange(target, s, body, headers, timeout, retries, result)
             result["response"] = (f"HTTP/{r.version / 10:.1f} {r.status} {r.reason}\n" +
                                   "".join(f"{k}: {v}\n" for k, v in r.getheaders()) +
                                   "\n" + raw[:1048576].decode("utf8", "replace"))
@@ -63,11 +146,9 @@ def run(origin, values):
                 raise ValueError("Response truncated at 1 MiB")
             if r.status != s["status"]:
                 raise ValueError(f'Expected HTTP {s["status"]}, received {r.status}')
-            if s.get("save") or s.get("equals"):
+            if s.get("save") or s.get("equals") or s.get("types"):
                 data = json.loads(raw)
-                for path, expected in s.get("equals", {}).items():
-                    if field(data, path) != expected:
-                        raise ValueError(f"{path} expected {expected!r}")
+                compare(data, s)
                 saved = {k: field(data, p) for k, p in s.get("save", {}).items()}
                 values.update(saved)
                 secrets.extend(str(v) for k, v in saved.items() if re.search("token|secret|password|key", k))
@@ -75,10 +156,12 @@ def run(origin, values):
         except Exception as exc:
             if isinstance(exc, KeyError) and not result["request"]:
                 result["state"] = "Skipped"
-            result["detail"] = f"{type(exc).__name__} {exc}"
-        finally:
-            if connection:
-                connection.close()
+            if isinstance(exc, TimeoutError):
+                result["detail"] = f"Socket timeout after {timeout:g}s ({result['attempts']} attempts)"
+            elif isinstance(exc, KeyError):
+                result["detail"] = f"Missing earlier capture {exc}"
+            else:
+                result["detail"] = f"{type(exc).__name__} {exc}"
         result["ms"] = round((time.monotonic() - start) * 1000)
         results.append(result)
     for row in results:
@@ -86,7 +169,7 @@ def run(origin, values):
             for secret in sorted(set(secrets), key=len, reverse=True):
                 if secret:
                     row[key] = row[key].replace(secret, "[hidden]")
-            row[key] = re.sub(r'(?im)^((?:authorization|cookie|set-cookie|x-api-key):).*',
+            row[key] = re.sub(r'(?im)^((?:authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token):).*',
                               r'\1 [hidden]', row[key])
     return results
 
@@ -128,18 +211,12 @@ class Inspector(BaseHTTPRequestHandler):
         if not LOCK.acquire(False):
             return self.send_error(409)
         try:
-            env = {}
-            file = Path(__file__).with_name(".env")
-            if file.exists():
-                for line in file.read_text(encoding="utf8").splitlines():
-                    key, _, value = line.partition("=")
-                    if key.strip() in PLAN["env"]:
-                        env[key.strip()] = value.strip()
-            missing = [k for k in PLAN["env"] if not env.get(k)]
-            if missing:
-                return self.reply(json.dumps({"error": "Fill in .env and retry — " + ", ".join(missing)}))
+            try:
+                env = environment()
+            except (ValueError, OSError) as exc:
+                return self.reply(json.dumps({"error": str(exc)}))
             origin = LOCAL if PLAN["origin"] == "demo" else PLAN["origin"]
-            self.reply(json.dumps(run(origin, env)))
+            self.reply(json.dumps(run(origin, env, OPTIONS.timeout, OPTIONS.retries)))
         finally:
             LOCK.release()
 
@@ -182,7 +259,7 @@ async function init(){
    add(title,'b',s.name);add(title,'code',s.method+' '+s.path)
    add(title,'small',r?r.ms+' ms':'Expect '+s.status)
    add(title,'b',r?r.state:'Ready').className=r?.state||''
-   add(d,'p','Expected HTTP '+s.status+(s.equals?' · '+JSON.stringify(s.equals):'')+(r?' — '+r.detail:''))
+   add(d,'p','Expected HTTP '+s.status+(s.equals?' · '+JSON.stringify(s.equals):'')+(s.types?' · types '+JSON.stringify(s.types):'')+(r?' — '+r.detail:''))
    const grid=add(d,'section')
    for(const [label,value] of [['Request',r?r.request:JSON.stringify(s,null,2)],['Response',r?r.response:'Run flow to inspect the response']]){
     const col=add(grid,'article');add(col,'small',label);add(col,'pre',value||'No exchange')
@@ -207,13 +284,67 @@ async function init(){
 init()
 </script></html>"""
 
-if __name__ == "__main__":
+def environment():
+    env = {}
+    file = Path(__file__).with_name(".env")
+    if file.exists():
+        for line in file.read_text(encoding="utf8").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() in PLAN["env"]:
+                env[key.strip()] = value.strip()
+    env.update({k: os.environ[k] for k in PLAN["env"] if k in os.environ})
+    missing = [k for k in PLAN["env"] if not env.get(k)]
+    if missing:
+        raise ValueError("Fill in .env and retry — " + ", ".join(missing))
+    return env
+
+
+def main():
+    global HOST, LOCAL, OPTIONS
+    cli = argparse.ArgumentParser(description="Inspect a plan or explicitly execute all steps with --check.")
+    cli.add_argument("--check", action="store_true", help="Send the reviewed requests once and exit")
+    cli.add_argument("--json", action="store_true", help="Stable summary for --check without HTTP traces")
+    cli.add_argument("--timeout", type=float, default=15, help="Socket timeout in seconds (default 15)")
+    cli.add_argument("--retries", type=int, choices=range(4), default=0, help="Extra attempts for GET, HEAD and OPTIONS")
+    OPTIONS = cli.parse_args()
+    if not 0 < OPTIONS.timeout <= 120:
+        cli.error("Set --timeout above 0 and at most 120 seconds")
+    if OPTIONS.json and not OPTIONS.check:
+        cli.error("Use --json with --check")
+    if not PLAN:
+        cli.error("Build a kit first with scripts/build.py")
     with ThreadingHTTPServer(("127.0.0.1", 0), Inspector) as server:
         HOST = f"127.0.0.1:{server.server_port}"
         LOCAL = "http://" + HOST
+        if OPTIONS.check:
+            try:
+                env = environment()
+            except (ValueError, OSError) as exc:
+                cli.error(str(exc))
+            origin = LOCAL if PLAN["origin"] == "demo" else PLAN["origin"]
+            if origin == LOCAL:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                results = run(origin, env, OPTIONS.timeout, OPTIONS.retries)
+            finally:
+                if origin == LOCAL:
+                    server.shutdown()
+            report = [dict(step=i, state=r["state"], detail=r["detail"], attempts=r["attempts"])
+                      for i, r in enumerate(results, 1)]
+            if OPTIONS.json:
+                print(json.dumps(report))
+            else:
+                for step, row in zip(PLAN["steps"], report):
+                    print(f'{row["state"]:7}  {step["name"]}  {row["detail"]}')
+            return int(any(r["state"] != "Passed" for r in report))
         print(LOCAL, flush=True)
         webbrowser.open(LOCAL)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

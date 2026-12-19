@@ -4,6 +4,14 @@ Turn an OpenAPI spec, cURL example or API guide into a reviewable Python test ki
 
 [![CI](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml/badge.svg)](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml) [![Plugin 1.3.3](https://img.shields.io/badge/Plugin-1.3.3-315e9c)](plugins/api-rehearsal/plugin.json) [![MIT license](https://img.shields.io/badge/license-MIT-35705f)](LICENSE)
 
+## Documentation & Quick Links
+
+- [Quickstart Guide](docs/QUICKSTART.md)
+- [API Rehearsal Guide](docs/GUIDE.md)
+- [API Rehearsal for AI Coding Agents](AGENTS.md)
+- [Changelog](CHANGELOG.md) · [Latest Releases](https://github.com/haardikmiglani/api-rehearsal/releases)
+- [Live API Rehearsal Tool](https://www.haardik.in/tools/api-rehearsal)
+
 ## Run the offline inventory demo
 
 Python 3.9+ is enough. The [downloadable kit](downloads/inventory-demo.zip) includes a loopback API, so you can try captures and assertions without accounts, packages or API keys.
@@ -121,4 +129,4 @@ The API Rehearsal page on [haardik.in](https://www.haardik.in/tools/api-rehearsa
 
 - [Skill Auditor Linter](https://github.com/haardikmiglani/skill-auditor-linter) checks SKILL.md files before installation.
 - [Role-Based Agent Skills](https://github.com/haardikmiglani/role-based-agent-skills) includes an [API migration review](https://github.com/haardikmiglani/role-based-agent-skills/blob/main/skills/api-contract-migration-guard/SKILL.md).
-- [API Rehearsal MCP](https://github.com/haardikmiglani/api-rehearsal#connect-your-assistant) validates a plan and packages a kit for a connected assistant.
+- [API Rehearsal MCP setup](https://github.com/haardikmiglani/api-rehearsal#connect-your-assistant) explains how to validate plans and connect an assistant to the hosted endpoint.

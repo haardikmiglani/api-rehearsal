@@ -14,3 +14,21 @@ jobs:
       - run: python scripts/package.py
       - run: git diff --exit-code -- plugins/api-rehearsal/skills
       - run: python -m zipfile -t downloads/inventory-demo.zip
+
+  # Bring haardik.in up to date once a push to main has passed. Pull requests never see the token.
+  update-site:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Start the site update
+        env:
+          GH_TOKEN: ${{ secrets.HAARDIK_SITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::HAARDIK_SITE_DISPATCH_TOKEN is not set. The site will pick this up within six hours."
+            exit 0
+          fi
+          gh api -X POST repos/haardikmiglani/haardik-site/actions/workflows/sync-tool-sources.yml/dispatches -f ref=main

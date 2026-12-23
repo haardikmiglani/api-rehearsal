@@ -1,12 +1,14 @@
-# API Rehearsal
+<a href="https://www.haardik.in/tools/api-rehearsal"><img src="docs/hero.svg" width="100%" alt="API Rehearsal tests a 200 response three ways. The status passes. The stock field should be a string and is a number. The stock value should be 13 and is 12."></a>
 
-An API can break and still answer 200 OK. API Rehearsal turns your API docs into tests that notice.
+# API Rehearsal: API contract testing from your docs
 
-Give your AI assistant an OpenAPI spec, a cURL example or an API guide. It writes a test plan for you to approve, then packs it into a small Python kit that you run yourself. The kit needs no packages, and it can check the values and types in a reply as well as the status code.
+An API can break and still answer 200 OK. **API Rehearsal turns an OpenAPI spec, a cURL command or an API guide into tests that notice.** Your AI assistant writes the test plan, you approve it, and you get a small Python kit that checks status codes, values and types on your own computer or in CI.
 
-[![CI](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml/badge.svg)](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/haardikmiglani/api-rehearsal?color=315e9c)](https://github.com/haardikmiglani/api-rehearsal/releases) [![MIT license](https://img.shields.io/badge/license-MIT-35705f)](LICENSE)
+**[Try it](https://www.haardik.in/tools/api-rehearsal)** · [Connect Claude, ChatGPT or Codex](#connect-claude-chatgpt-or-codex-to-your-api-tests) · [Quickstart](docs/QUICKSTART.md) · [Releases](https://github.com/haardikmiglani/api-rehearsal/releases)
 
-![The local inspector shows each request beside its response](docs/inspector.png)
+[![CI](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml/badge.svg)](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/haardikmiglani/api-rehearsal?color=35d3f0&labelColor=0b1030)](https://github.com/haardikmiglani/api-rehearsal/releases) [![Python 3.9 or newer](https://img.shields.io/badge/python-3.9%2B-2f9dff?labelColor=0b1030)](#see-it-catch-a-bug) [![MCP server](https://img.shields.io/badge/MCP-server-7df9c0?labelColor=0b1030)](#connect-claude-chatgpt-or-codex-to-your-api-tests) [![MIT license](https://img.shields.io/badge/license-MIT-5b8cff?labelColor=0b1030)](LICENSE)
+
+![API docs become a test plan that you approve, then a Python kit that you run](docs/flow.svg)
 
 ## See it catch a bug
 
@@ -27,15 +29,21 @@ python3 -m zipfile -e drift.zip drift
 python3 drift/run.py --check
 ```
 
-Every reply is still 200 OK, but the kit reports the wrong type and the wrong value, and exits with 1.
+Every reply is still 200 OK, but the kit sees the difference and exits with 1:
 
-![The demo passes, then the second plan reports a type mismatch and a stock value mismatch](docs/regression.svg)
+```text
+Passed   List stock  HTTP 200
+Failed   Check stock type  ValueError stock expected string, received number
+Failed   Check stock value  ValueError stock expected 13, received 12
+```
 
-To click through the requests as in the first picture, run `python3 happy/run.py` and select **Run flow**. Press Ctrl+C to stop.
+To click through the requests in a browser, run `python3 happy/run.py` and select **Run flow**. Press Ctrl+C to stop.
+
+![The local inspector shows each request beside its response](docs/inspector.png)
 
 ## Test your own API
 
-[Connect your assistant](#connect-your-assistant), attach an example with the secrets removed, and send this:
+[Connect your assistant](#connect-claude-chatgpt-or-codex-to-your-api-tests), attach an example with the secrets removed, and send this:
 
 > Use API Rehearsal to plan a successful lookup and a missing-record test. Show the requests and expected responses. Wait for my approval before building the kit.
 
@@ -46,7 +54,7 @@ To click through the requests as in the first picture, run `python3 happy/run.py
 > [!WARNING]
 > Building a kit sends nothing. Running one sends every request in the plan, including writes, and does not undo them. Use a sandbox, and never commit a filled-in `.env`.
 
-## Connect your assistant
+## Connect Claude, ChatGPT or Codex to your API tests
 
 <details>
 <summary><strong>Claude Code</strong> · Connect over MCP or install the local plugin</summary>
@@ -100,7 +108,7 @@ git clone https://github.com/haardikmiglani/api-rehearsal.git ~/.agents/skills/a
 
 </details>
 
-## Write a plan by hand
+## Write an API test plan by hand
 
 A plan is a JSON file with one HTTPS address and a list of steps. Start from [`example.json`](example.json) and build it with `python3 scripts/build.py plan.json kit.zip`.
 
@@ -125,16 +133,32 @@ A plan is a JSON file with one HTTPS address and a list of steps. Start from [`e
 | 1 | A check failed or was skipped. |
 | 2 | The plan or settings need fixing. |
 
-## Privacy
+## Questions
 
-The hosted service checks your plan and builds the kit, so the plan passes through its server. It never calls your API. Use placeholders instead of real secrets in plans and chat. To keep everything on your computer, use the skill or `scripts/build.py`.
+### Does it call my API?
 
-[Support](https://www.haardik.in/tools/api-rehearsal/support) · [Privacy](https://www.haardik.in/tools/api-rehearsal/privacy) · [Terms](https://www.haardik.in/tools/api-rehearsal/terms) · [Claude plugin license](plugins/api-rehearsal/LICENSE)
+Only the kit does, when you run it. Building a plan or a kit never contacts your API.
+
+### Does the hosted MCP server see my data?
+
+It sees the plan, because it checks the plan and builds the kit. Use placeholders instead of real secrets in plans and chat. To keep everything on your computer, use the skill or `scripts/build.py`.
+
+### Do I need an OpenAPI spec?
+
+No. A cURL command or a page of documentation is enough to start.
+
+### Can I run it in CI?
+
+Yes. Run `python3 run.py --check` in the extracted kit. It needs Python and no packages, and any exit code other than 0 fails the job.
 
 ## Work on this project
 
 Run `python3 -m unittest discover -s tests`, and rebuild the downloads with `python3 scripts/package.py`. The setup steps and FAQs on [haardik.in](https://www.haardik.in/tools/api-rehearsal) come from [`site/tool-page.json`](site/tool-page.json), so edit them there.
 
-[Quickstart](docs/QUICKSTART.md) · [Guide](docs/GUIDE.md) · [Changelog](CHANGELOG.md) · [Notes for coding agents](AGENTS.md)
+## More from this workshop
 
-**Also by Haardik:** [Skill Auditor Linter](https://github.com/haardikmiglani/skill-auditor-linter) checks an agent skill before you install it. [Role-Based Agent Skills](https://github.com/haardikmiglani/role-based-agent-skills) is a library of 57 skills by job, including an [API migration review](https://github.com/haardikmiglani/role-based-agent-skills/blob/main/skills/api-contract-migration-guard/SKILL.md).
+- **[Skill Auditor Linter](https://github.com/haardikmiglani/skill-auditor-linter)**: scan an AI agent skill before you install it.
+- **[Role-Based Agent Skills](https://github.com/haardikmiglani/role-based-agent-skills)**: 57 agent skills by job, including an [API migration review](https://github.com/haardikmiglani/role-based-agent-skills/blob/main/skills/api-contract-migration-guard/SKILL.md).
+- **[24 free developer tools](https://www.haardik.in/tools)**, including an [API client](https://www.haardik.in/tools/api-runner) and a [webhook signature debugger](https://www.haardik.in/tools/webhook-signature-debugger).
+
+[Guide](docs/GUIDE.md) · [Changelog](CHANGELOG.md) · [Notes for coding agents](AGENTS.md) · [Support](https://www.haardik.in/tools/api-rehearsal/support) · [Privacy](https://www.haardik.in/tools/api-rehearsal/privacy) · [Terms](https://www.haardik.in/tools/api-rehearsal/terms) · [Claude plugin license](plugins/api-rehearsal/LICENSE) · Built by [Haardik Miglani](https://www.haardik.in)

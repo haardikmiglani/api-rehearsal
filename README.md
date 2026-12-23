@@ -109,7 +109,7 @@ A plan is a JSON file with one HTTPS address and a list of steps. Start from [`e
 | `status` | The HTTP status you expect. |
 | `equals` | Checks exact values, for example `{"stock": 12}`. |
 | `types` | Checks types such as `integer`, `array` or `null`. |
-| `save` | `{"id": "items.0.id"}` makes `${id}` available to later steps. If the value is missing, the steps that need it are skipped. |
+| `save` | `{"id": "items.0.id"}` makes `${id}` available to later steps. If the value is missing or `null`, the steps that need it are skipped. |
 | `headers` | List `API_KEY` under `env`, then use `"Authorization": "Bearer ${API_KEY}"`. The value comes from your environment or `.env`. |
 
 | When you run it | What it does |

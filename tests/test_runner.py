@@ -76,6 +76,33 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(row["state"], "Failed")
         connection.assert_not_called()
 
+    @patch("scripts.runner.http.client.HTTPSConnection")
+    def test_captures_are_sent_as_json_values_and_null_stops_the_flow(self, connection):
+        response = MagicMock(status=200, version=11, reason="OK")
+        response.read.return_value = b'{"id":null,"list":[1],"on":true,"n":7}'
+        response.getheaders.return_value = []
+        connection.return_value.getresponse.return_value = response
+        step = dict(name="a", method="GET", path="/a", status=200)
+        for bad in ("id", "list"):
+            runner.PLAN["steps"] = [dict(step, save={"id": bad}), dict(step, path="/items/${id}")]
+            rows = runner.run("https://example.org", {})
+            self.assertEqual([r["state"] for r in rows], ["Failed", "Skipped"])
+            self.assertIn("cannot be saved", rows[0]["detail"])
+        runner.PLAN["steps"] = [dict(step, save={"on": "on", "n": "n"}), dict(step, path="/items?on=${on}&n=${n}")]
+        rows = runner.run("https://example.org", {})
+        self.assertIn("GET /items?on=true&n=7 ", rows[1]["request"])
+
+    @patch("scripts.runner.http.client.HTTPSConnection")
+    def test_escaped_secret_stays_hidden_in_a_json_body(self, connection):
+        response = MagicMock(status=200, version=11, reason="OK")
+        response.read.return_value = b"{}"
+        response.getheaders.return_value = []
+        connection.return_value.getresponse.return_value = response
+        runner.PLAN["steps"] = [dict(name="a", method="POST", path="/login", status=200, json={"k": "${API_KEY}"})]
+        row = runner.run("https://example.org", {"API_KEY": 'p"w\\9'})[0]
+        self.assertEqual(row["state"], "Passed")
+        self.assertIn('{"k": "[hidden]"}', row["request"])
+
     def test_deterministic_kit_and_headless_check(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

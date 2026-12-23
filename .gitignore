@@ -1,0 +1,7 @@
+__pycache__/
+.DS_Store
+# Kits you build or extract here can hold real credentials in .env.
+.env
+/*.zip
+/*/run.py
+/*/scenarios.txt

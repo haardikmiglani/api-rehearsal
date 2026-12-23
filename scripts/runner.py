@@ -83,6 +83,15 @@ def compare(data, step):
             raise ValueError(f"{path} expected {describe(expected)}, received {describe(actual)}")
 
 
+def capture(data, name, path):
+    value = field(data, path)
+    # A null or a whole object would otherwise be sent as text such as "None", and could still pass.
+    if value is None or isinstance(value, (dict, list)):
+        kind = next(k for k, t in TYPES.items() if isinstance(value, t))
+        raise ValueError(f"{path} cannot be saved as {name}, received {kind}")
+    return value if isinstance(value, str) else json.dumps(value)
+
+
 def exchange(target, step, body, headers, timeout, retries, result):
     client = http.client.HTTPSConnection if target.scheme == "https" else http.client.HTTPConnection
     attempts = 1 + (retries if step["method"] in ("GET", "HEAD", "OPTIONS") else 0)
@@ -149,7 +158,7 @@ def run(origin, values, timeout=15, retries=0):
             if s.get("save") or s.get("equals") or s.get("types"):
                 data = json.loads(raw)
                 compare(data, s)
-                saved = {k: field(data, p) for k, p in s.get("save", {}).items()}
+                saved = {k: capture(data, k, p) for k, p in s.get("save", {}).items()}
                 values.update(saved)
                 secrets.extend(str(v) for k, v in saved.items() if re.search("token|secret|password|key", k))
             result.update(state="Passed", detail=f"HTTP {r.status}")
@@ -164,6 +173,8 @@ def run(origin, values, timeout=15, retries=0):
                 result["detail"] = f"{type(exc).__name__} {exc}"
         result["ms"] = round((time.monotonic() - start) * 1000)
         results.append(result)
+    # A secret inside a JSON body is escaped, so hide that spelling too.
+    secrets += [json.dumps(s)[1:-1] for s in secrets]
     for row in results:
         for key in ("request", "response", "detail"):
             for secret in sorted(set(secrets), key=len, reverse=True):

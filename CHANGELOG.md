@@ -6,6 +6,18 @@ Version history for API Rehearsal plans and generated Python kits, including ass
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Saving a `null`, an object or an array now fails that step. The next request used to go out as `/items/None`, and could still pass.
+- Saved booleans are sent as `true` and `false`.
+- Secrets that contain quotes, backslashes or accents are hidden in the local inspector when they sit inside a JSON body.
+
+### Added
+
+- A `.gitignore` for extracted kits and their `.env` files.
+
 ## [1.3.3] - 2026-12-19
 
 ### Added

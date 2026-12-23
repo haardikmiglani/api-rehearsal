@@ -1,4 +1,4 @@
-<a href="https://www.haardik.in/tools/api-rehearsal"><img src="docs/hero.svg" width="100%" alt="API Rehearsal tests a 200 response three ways. The status passes. The stock field should be a string and is a number. The stock value should be 13 and is 12."></a>
+<a href="https://www.haardik.in/tools/api-rehearsal"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/hero-still.webp"><img src="docs/hero.webp" width="100%" alt="API Rehearsal: a crate marked 200 OK has places for 13 items but holds 12. A robot points at the empty place, which glows red."></picture></a>
 
 # API Rehearsal: API contract testing from your docs
 
@@ -8,7 +8,7 @@ An API can break and still answer 200 OK. **API Rehearsal turns an OpenAPI spec,
 
 [![CI](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml/badge.svg)](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/haardikmiglani/api-rehearsal?color=35d3f0&labelColor=0b1030)](https://github.com/haardikmiglani/api-rehearsal/releases) [![Python 3.9 or newer](https://img.shields.io/badge/python-3.9%2B-2f9dff?labelColor=0b1030)](#see-it-catch-a-bug) [![MCP server](https://img.shields.io/badge/MCP-server-7df9c0?labelColor=0b1030)](#connect-claude-chatgpt-or-codex-to-your-api-tests) [![MIT license](https://img.shields.io/badge/license-MIT-5b8cff?labelColor=0b1030)](LICENSE)
 
-![API docs become a test plan that you approve, then a Python kit that you run](docs/flow.svg)
+![API docs become a test plan that you approve, then a Python kit that you run](docs/flow.webp)
 
 ## See it catch a bug
 

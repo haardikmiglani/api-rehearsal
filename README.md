@@ -161,6 +161,6 @@ Run `python3 -m unittest discover -s tests`, and rebuild the downloads with `pyt
 
 - **[Skill Auditor Linter](https://github.com/haardikmiglani/skill-auditor-linter)**: scan an AI agent skill before you install it.
 - **[Role-Based Agent Skills](https://github.com/haardikmiglani/role-based-agent-skills)**: 57 agent skills by job, including an [API migration review](https://github.com/haardikmiglani/role-based-agent-skills/blob/main/skills/api-contract-migration-guard/SKILL.md).
-- **[24 free developer tools](https://www.haardik.in/tools)**, including an [API client](https://www.haardik.in/tools/api-runner) and a [webhook signature debugger](https://www.haardik.in/tools/webhook-signature-debugger).
+- **[26 free developer tools](https://www.haardik.in/tools)**, including an [API client](https://www.haardik.in/tools/api-runner) and a [webhook signature debugger](https://www.haardik.in/tools/webhook-signature-debugger).
 
 [Guide](docs/GUIDE.md) · [Changelog](CHANGELOG.md) · [Notes for coding agents](AGENTS.md) · [Support](https://www.haardik.in/tools/api-rehearsal/support) · [Privacy](https://www.haardik.in/tools/api-rehearsal/privacy) · [Terms](https://www.haardik.in/tools/api-rehearsal/terms) · [Claude plugin license](plugins/api-rehearsal/LICENSE) · Built by [Haardik Miglani](https://www.haardik.in)

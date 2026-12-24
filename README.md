@@ -1,4 +1,6 @@
-<a href="https://www.haardik.in/tools/api-rehearsal"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/hero-still.webp"><img src="docs/hero.webp" width="100%" alt="API Rehearsal: a crate marked 200 OK has places for 13 items but holds 12. A robot points at the empty place, which glows red."></picture></a>
+<p align="center">
+<a href="https://www.haardik.in/tools/api-rehearsal"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/hero-still.webp"><img src="docs/hero.webp" width="100%" alt="API Rehearsal: thirteen columns of light stand in a circle in a dark hall. The reply says 200 OK, but one column flickers red: 12 of 13 in stock."></picture></a>
+</p>
 
 # API Rehearsal: API contract testing from your docs
 
@@ -6,9 +8,9 @@ An API can break and still answer 200 OK. **API Rehearsal turns an OpenAPI spec,
 
 **[Try it](https://www.haardik.in/tools/api-rehearsal)** · [Connect Claude, ChatGPT or Codex](#connect-claude-chatgpt-or-codex-to-your-api-tests) · [Quickstart](docs/QUICKSTART.md) · [Releases](https://github.com/haardikmiglani/api-rehearsal/releases)
 
-[![CI](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml/badge.svg)](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/haardikmiglani/api-rehearsal?color=35d3f0&labelColor=0b1030)](https://github.com/haardikmiglani/api-rehearsal/releases) [![Python 3.9 or newer](https://img.shields.io/badge/python-3.9%2B-2f9dff?labelColor=0b1030)](#see-it-catch-a-bug) [![MCP server](https://img.shields.io/badge/MCP-server-7df9c0?labelColor=0b1030)](#connect-claude-chatgpt-or-codex-to-your-api-tests) [![MIT license](https://img.shields.io/badge/license-MIT-5b8cff?labelColor=0b1030)](LICENSE)
+[![CI](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml/badge.svg)](https://github.com/haardikmiglani/api-rehearsal/actions/workflows/check.yml) [![Release](https://img.shields.io/github/v/release/haardikmiglani/api-rehearsal?color=1b2436&labelColor=05070d)](https://github.com/haardikmiglani/api-rehearsal/releases) [![Python 3.9 or newer](https://img.shields.io/badge/python-3.9%2B-1b2436?labelColor=05070d)](#see-it-catch-a-bug) [![MCP server](https://img.shields.io/badge/MCP-server-1b2436?labelColor=05070d)](#connect-claude-chatgpt-or-codex-to-your-api-tests) [![MIT license](https://img.shields.io/badge/license-MIT-1b2436?labelColor=05070d)](LICENSE)
 
-![API docs become a test plan that you approve, then a Python kit that you run](docs/flow.webp)
+<img src="docs/flow.webp" width="100%" alt="Three dark glass slabs. API docs become a test plan that you approve, then a Python kit that you run.">
 
 ## See it catch a bug
 

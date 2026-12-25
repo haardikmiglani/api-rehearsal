@@ -6,6 +6,12 @@ Version history for API Rehearsal plans and generated Python kits, including ass
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.4.2] - 2026-12-25
+
+### Changed
+
+- The plugin links to the one privacy policy for all haardik.in tools, https://www.haardik.in/tools/privacy, which has a section about API Rehearsal.
+
 ## [1.4.1] - 2026-12-25
 
 ### Fixed

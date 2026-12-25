@@ -6,6 +6,12 @@ Version history for API Rehearsal plans and generated Python kits, including ass
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.4.1] - 2026-12-25
+
+### Fixed
+
+- The plugin's privacy policy, support and terms links work again. They had returned 404 since 19 December.
+
 ## [1.4.0] - 2026-12-25
 
 ### Fixed

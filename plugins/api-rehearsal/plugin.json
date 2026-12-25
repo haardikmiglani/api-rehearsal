@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "api-rehearsal",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Review API integration flows and generate local Python test kits with a remote MCP service.",
   "extensions": {
     "com.openai": {
@@ -20,12 +20,12 @@
           "Review these redacted cURL examples and identify safe and destructive API tests.",
           "After I approve the exact test plan, generate a local Python integration test ZIP."
         ],
-        "supportURL": "https://www.haardik.in/tools/api-rehearsal/support",
+        "supportURL": "https://www.haardik.in/tools/support",
         "privacyPolicyURL": "https://www.haardik.in/tools/api-rehearsal/privacy",
-        "termsOfServiceURL": "https://www.haardik.in/tools/api-rehearsal/terms"
+        "termsOfServiceURL": "https://mcp.haardik.in/terms"
       },
       "publication": {
-        "release_notes": "Custom-domain MCP endpoint with previously recognized minimal MCP manifest and plugin-level review scenarios."
+        "release_notes": "The privacy policy is published at the submitted address and lists the data received, its purposes, recipients, retention periods and user controls. The support and terms links are corrected. Test plans can now send form bodies, check text patterns and use tokens saved by an earlier step."
       },
       "review": {
         "test_cases": {

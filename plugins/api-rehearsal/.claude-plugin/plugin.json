@@ -1,6 +1,6 @@
 {
   "name": "api-rehearsal",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "license": "MIT",
   "description": "Turn OpenAPI specs, cURL examples or API docs into a reviewed test plan and a local Python HTTP inspector.",
   "author": {"name": "Haardik Miglani"},

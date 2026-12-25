@@ -16,6 +16,6 @@ Act as the full-stack engineer onboarding an integration.
 
 For an offline demo, propose the three scenarios in example.json and ask for approval. After approval use the bundled example.json unchanged as PLAN.json. Explain that all requests stay on loopback and no credentials are required. If packaged files are available only as resources, copy their contents into a temporary directory preserving relative paths before building. If Python execution is unavailable, explain the limitation and link to the offline demo in the GitHub release.
 
-## Remote MCP and privacy
+## Network and privacy
 
 The public read-only MCP endpoint is `https://mcp.haardik.in/api-reheasal`. It validates and packages a user-approved synthetic plan, never contacts a target API, and does not require API keys. Plans sent to the MCP service are processed on hosted infrastructure and may be subject to hosting operational metadata retention; do not submit secrets, regulated sensitive records, populated `.env` files, or raw traces. Local execution is always a separate action by the user. Website and privacy information: https://www.haardik.in/tools/api-rehearsal and https://www.haardik.in/tools/api-rehearsal/privacy.

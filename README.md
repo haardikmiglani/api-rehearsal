@@ -149,7 +149,7 @@ A plan is a JSON file with one address and a list of steps. The address is HTTPS
 | 1 | A check failed or was skipped. |
 | 2 | The plan or settings need fixing. |
 
-The hosted MCP server does not take `form`, `matches`, a localhost address or a saved token in `Authorization` yet. Build those plans with the skill or `scripts/build.py`.
+The hosted MCP server takes public HTTPS addresses only. Build a plan for localhost with the skill or `scripts/build.py`.
 
 ## Questions
 

@@ -3,12 +3,14 @@ import os
 import http.client
 import json
 import re
+import sys
 import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, quote_plus, urlencode, urlsplit
+from xml.etree import ElementTree
 
 PLAN = None
 LOCK = threading.Lock()
@@ -37,8 +39,8 @@ def check_headers(headers, template=False):
                 or not isinstance(value, str) or len(value) > 2048 or re.search(r"[\x00-\x1f\x7f]", value)):
             raise ValueError("Invalid, duplicate or reserved HTTP header")
         if template and name in AUTH and not re.fullmatch(
-                r"(?:[A-Za-z][A-Za-z0-9_-]*[ =])?\$\{[A-Z][A-Z0-9_]*\}", value):
-            raise ValueError("Use an uppercase .env placeholder for credentials")
+                r"(?:[A-Za-z][A-Za-z0-9_-]*[ =])?\$\{[A-Za-z][A-Za-z0-9_]*\}", value):
+            raise ValueError("Use a placeholder such as ${API_KEY}, or a token saved by an earlier step, for credentials")
         seen.add(name)
 
 
@@ -56,6 +58,10 @@ def field(data, path):
         raise ValueError(f"{path} missing or wrong container type") from exc
 
 
+def text(value):
+    return value if isinstance(value, str) else json.dumps(value)
+
+
 def equal_json(a, b):
     if isinstance(a, dict) and isinstance(b, dict):
         return a.keys() == b.keys() and all(equal_json(a[k], b[k]) for k in a)
@@ -70,6 +76,11 @@ def compare(data, step):
         if not isinstance(actual, TYPES[kind]) or (isinstance(actual, bool) and kind != "boolean"):
             found = next(k for k, t in TYPES.items() if isinstance(actual, t))
             raise ValueError(f"{path} expected {kind}, received {found}")
+    for path, pattern in step.get("matches", {}).items():
+        actual = field(data, path)
+        # The value itself stays out of CI logs.
+        if not isinstance(actual, str) or not re.fullmatch(pattern, actual):
+            raise ValueError(f"{path} does not match {pattern}")
     for path, expected in step.get("equals", {}).items():
         actual = field(data, path)
         if not equal_json(actual, expected):
@@ -89,7 +100,7 @@ def capture(data, name, path):
     if value is None or isinstance(value, (dict, list)):
         kind = next(k for k, t in TYPES.items() if isinstance(value, t))
         raise ValueError(f"{path} cannot be saved as {name}, received {kind}")
-    return value if isinstance(value, str) else json.dumps(value)
+    return text(value)
 
 
 def exchange(target, step, body, headers, timeout, retries, result):
@@ -132,10 +143,14 @@ def run(origin, values, timeout=15, retries=0):
         result = dict(attempts=0, state="Failed", request="", response="", detail="")
         try:
             s = expand(step)
-            body = json.dumps(s["json"]) if "json" in s else None
+            body, kind = None, None
+            if "json" in s:
+                body, kind = json.dumps(s["json"]), "application/json"
+            elif "form" in s:
+                body, kind = urlencode({k: text(v) for k, v in s["form"].items()}), "application/x-www-form-urlencoded"
             headers = {"Host": target.netloc, "Accept-Encoding": "identity"}
             if body is not None:
-                headers.update({"Content-Type": "application/json", "Content-Length": str(len(body))})
+                headers.update({"Content-Type": kind, "Content-Length": str(len(body))})
             elif s["method"] in ("POST", "PUT", "PATCH"):
                 headers["Content-Length"] = "0"
             check_path(s["path"])
@@ -155,7 +170,7 @@ def run(origin, values, timeout=15, retries=0):
                 raise ValueError("Response truncated at 1 MiB")
             if r.status != s["status"]:
                 raise ValueError(f'Expected HTTP {s["status"]}, received {r.status}')
-            if s.get("save") or s.get("equals") or s.get("types"):
+            if any(s.get(k) for k in ("save", "equals", "types", "matches")):
                 data = json.loads(raw)
                 compare(data, s)
                 saved = {k: capture(data, k, p) for k, p in s.get("save", {}).items()}
@@ -173,8 +188,8 @@ def run(origin, values, timeout=15, retries=0):
                 result["detail"] = f"{type(exc).__name__} {exc}"
         result["ms"] = round((time.monotonic() - start) * 1000)
         results.append(result)
-    # A secret inside a JSON body is escaped, so hide that spelling too.
-    secrets += [json.dumps(s)[1:-1] for s in secrets]
+    # A secret is spelled differently inside a JSON body, a form or a URL, so hide those spellings too.
+    secrets += [spell(s) for s in secrets for spell in (lambda v: json.dumps(v)[1:-1], quote_plus, quote, lambda v: quote(v, safe=""))]
     for row in results:
         for key in ("request", "response", "detail"):
             for secret in sorted(set(secrets), key=len, reverse=True):
@@ -270,7 +285,7 @@ async function init(){
    add(title,'b',s.name);add(title,'code',s.method+' '+s.path)
    add(title,'small',r?r.ms+' ms':'Expect '+s.status)
    add(title,'b',r?r.state:'Ready').className=r?.state||''
-   add(d,'p','Expected HTTP '+s.status+(s.equals?' · '+JSON.stringify(s.equals):'')+(s.types?' · types '+JSON.stringify(s.types):'')+(r?' — '+r.detail:''))
+   add(d,'p','Expected HTTP '+s.status+(s.equals?' · '+JSON.stringify(s.equals):'')+(s.types?' · types '+JSON.stringify(s.types):'')+(s.matches?' · matches '+JSON.stringify(s.matches):'')+(r?' — '+r.detail:''))
    const grid=add(d,'section')
    for(const [label,value] of [['Request',r?r.request:JSON.stringify(s,null,2)],['Response',r?r.response:'Run flow to inspect the response']]){
     const col=add(grid,'article');add(col,'small',label);add(col,'pre',value||'No exchange')
@@ -295,14 +310,34 @@ async function init(){
 init()
 </script></html>"""
 
+def junit(rows, path):
+    """Write results in the format CI systems show per test. Requests and responses are left out."""
+    count = {state: str(sum(r["state"] == state for r in rows)) for state in ("Failed", "Skipped")}
+    totals = dict(tests=str(len(rows)), failures=count["Failed"], skipped=count["Skipped"],
+                  time=f'{sum(r["ms"] for r in rows) / 1000:.3f}')
+    clean = lambda value: re.sub(r"[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "?", value)
+    suite = ElementTree.Element("testsuite", name=clean(PLAN["title"]), **totals)
+    for step, row in zip(PLAN["steps"], rows):
+        case = ElementTree.SubElement(suite, "testcase", classname=clean(PLAN["title"]), name=clean(step["name"]),
+                                      time=f'{row["ms"] / 1000:.3f}')
+        if row["state"] != "Passed":
+            ElementTree.SubElement(case, "failure" if row["state"] == "Failed" else "skipped", message=clean(row["detail"]))
+    ElementTree.ElementTree(suite).write(path, encoding="utf-8", xml_declaration=True)
+
+
 def environment():
     env = {}
     file = Path(__file__).with_name(".env")
     if file.exists():
         for line in file.read_text(encoding="utf8").splitlines():
             key, _, value = line.partition("=")
-            if key.strip() in PLAN["env"]:
-                env[key.strip()] = value.strip()
+            key, value = key.strip(), value.strip()
+            if key.startswith("export "):
+                key = key[7:].strip()
+            if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if key in PLAN["env"]:
+                env[key] = value
     env.update({k: os.environ[k] for k in PLAN["env"] if k in os.environ})
     missing = [k for k in PLAN["env"] if not env.get(k)]
     if missing:
@@ -315,13 +350,22 @@ def main():
     cli = argparse.ArgumentParser(description="Inspect a plan or explicitly execute all steps with --check.")
     cli.add_argument("--check", action="store_true", help="Send the reviewed requests once and exit")
     cli.add_argument("--json", action="store_true", help="Stable summary for --check without HTTP traces")
+    cli.add_argument("--junit", metavar="FILE", help="Also write --check results as JUnit XML")
     cli.add_argument("--timeout", type=float, default=15, help="Socket timeout in seconds (default 15)")
     cli.add_argument("--retries", type=int, choices=range(4), default=0, help="Extra attempts for GET, HEAD and OPTIONS")
     OPTIONS = cli.parse_args()
+    # A step name the terminal cannot show must not stop the run.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     if not 0 < OPTIONS.timeout <= 120:
         cli.error("Set --timeout above 0 and at most 120 seconds")
     if OPTIONS.json and not OPTIONS.check:
         cli.error("Use --json with --check")
+    if OPTIONS.junit and not OPTIONS.check:
+        cli.error("Use --junit with --check")
+    if OPTIONS.junit and not Path(OPTIONS.junit).resolve().parent.is_dir():
+        cli.error("Create the folder for --junit first")
     if not PLAN:
         cli.error("Build a kit first with scripts/build.py")
     with ThreadingHTTPServer(("127.0.0.1", 0), Inspector) as server:
@@ -342,6 +386,8 @@ def main():
                     server.shutdown()
             report = [dict(step=i, state=r["state"], detail=r["detail"], attempts=r["attempts"])
                       for i, r in enumerate(results, 1)]
+            if OPTIONS.junit:
+                junit(results, OPTIONS.junit)
             if OPTIONS.json:
                 print(json.dumps(report))
             else:

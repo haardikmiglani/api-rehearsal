@@ -6,17 +6,30 @@ Version history for API Rehearsal plans and generated Python kits, including ass
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-25
 
 ### Fixed
 
 - Saving a `null`, an object or an array now fails that step. The next request used to go out as `/items/None`, and could still pass.
 - Saved booleans are sent as `true` and `false`.
-- Secrets that contain quotes, backslashes or accents are hidden in the local inspector when they sit inside a JSON body.
+- Secrets that contain quotes, backslashes or accents are hidden in the local inspector when they sit inside a JSON body. The same goes for their URL-encoded spelling.
+- A token saved by one step can now sign the next ones, as in `"Authorization": "Bearer ${access_token}"`. Login flows used to be rejected.
+- Quotes around a value in `.env`, and a leading `export`, are no longer sent as part of the value.
+- A step name that the terminal cannot show no longer stops the run.
 
 ### Added
 
-- A `.gitignore` for extracted kits and their `.env` files.
+- `scripts/draft.py` drafts a plan from an OpenAPI JSON file or cURL commands, offline and without an assistant. Credentials become placeholders.
+- `form` sends a URL-encoded body, as OAuth token requests and many payment APIs expect.
+- `matches` checks text against a regular expression.
+- `http://` addresses work for a server on your own computer.
+- `--check --junit report.xml` writes a report that CI systems can show.
+- Every kit has a `.gitignore` that covers `.env`, and `scenarios.txt` lists request bodies.
+
+### Changed
+
+- A rejected plan lists every step with a problem, and names the unknown field or missing placeholder.
+- CI tests Python 3.9 and 3.14 on Linux and 3.13 on Windows.
 
 ## [1.3.3] - 2026-12-19
 

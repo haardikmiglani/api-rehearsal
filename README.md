@@ -56,6 +56,17 @@ To click through the requests in a browser, run `python3 happy/run.py` and selec
 > [!WARNING]
 > Building a kit sends nothing. Running one sends every request in the plan, including writes, and does not undo them. Use a sandbox, and never commit a filled-in `.env`.
 
+### Or draft the plan without an assistant
+
+Give it an OpenAPI file in JSON, or a text file of cURL commands. It runs offline and swaps any credentials it finds for placeholders.
+
+```sh
+python3 scripts/draft.py openapi.json plan.json --match /orders
+python3 scripts/draft.py commands.txt plan.json
+```
+
+From OpenAPI you get the documented status and a type check for each required field. Requests that change data are left out unless you add `--writes`. A cURL command does not say what to expect, so set the real status yourself. Then build it with `python3 scripts/build.py plan.json kit.zip`.
+
 ## Connect Claude, ChatGPT or Codex to your API tests
 
 <details>
@@ -112,20 +123,23 @@ git clone https://github.com/haardikmiglani/api-rehearsal.git ~/.agents/skills/a
 
 ## Write an API test plan by hand
 
-A plan is a JSON file with one HTTPS address and a list of steps. Start from [`example.json`](example.json) and build it with `python3 scripts/build.py plan.json kit.zip`.
+A plan is a JSON file with one address and a list of steps. The address is HTTPS, or `http://localhost:3000` style for a server on your own computer. Start from [`example.json`](example.json) and build it with `python3 scripts/build.py plan.json kit.zip`.
 
 | In a step | What it does |
 | --- | --- |
 | `status` | The HTTP status you expect. |
 | `equals` | Checks exact values, for example `{"stock": 12}`. |
 | `types` | Checks types such as `integer`, `array` or `null`. |
+| `matches` | Checks text against a regular expression, for example `{"id": "ord_\\d+"}`. It has to fit the whole value. |
+| `json` or `form` | The request body. Use `form` for OAuth token requests and other URL-encoded APIs. |
 | `save` | `{"id": "items.0.id"}` makes `${id}` available to later steps. If the value is missing or `null`, the steps that need it are skipped. |
-| `headers` | List `API_KEY` under `env`, then use `"Authorization": "Bearer ${API_KEY}"`. The value comes from your environment or `.env`. |
+| `headers` | List `API_KEY` under `env`, then use `"Authorization": "Bearer ${API_KEY}"`. The value comes from your environment or `.env`. A token saved by an earlier step works too. |
 
 | When you run it | What it does |
 | --- | --- |
 | `--check` | Sends every request once and prints the results. |
 | `--check --json` | The same, as JSON for CI. It leaves out request and response contents. |
+| `--check --junit report.xml` | Also writes a JUnit report, so your CI shows each step as a test. |
 | `--timeout 5` | Changes the network timeout from the default 15 seconds. |
 | `--retries 1` | Retries GET, HEAD and OPTIONS after a network failure or an unexpected 502, 503 or 504. Off by default. |
 
@@ -134,6 +148,8 @@ A plan is a JSON file with one HTTPS address and a list of steps. Start from [`e
 | 0 | Every check passed. |
 | 1 | A check failed or was skipped. |
 | 2 | The plan or settings need fixing. |
+
+The hosted MCP server does not take `form`, `matches`, a localhost address or a saved token in `Authorization` yet. Build those plans with the skill or `scripts/build.py`.
 
 ## Questions
 
@@ -147,11 +163,11 @@ It sees the plan, because it checks the plan and builds the kit. Use placeholder
 
 ### Do I need an OpenAPI spec?
 
-No. A cURL command or a page of documentation is enough to start.
+No. A cURL command or a page of documentation is enough to start. If you have a spec in YAML, save it as JSON for `scripts/draft.py`.
 
 ### Can I run it in CI?
 
-Yes. Run `python3 run.py --check` in the extracted kit. It needs Python and no packages, and any exit code other than 0 fails the job.
+Yes. Run `python3 run.py --check` in the extracted kit. It needs Python and no packages, and any exit code other than 0 fails the job. Add `--junit report.xml` to see each step in your CI’s test report.
 
 ## Work on this project
 

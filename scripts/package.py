@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 plugin = root / "plugins/api-rehearsal"
 out = root / "downloads"
 out.mkdir(exist_ok=True)
-sources = ["SKILL.md", "example.json", "scripts/build.py", "scripts/runner.py"]
+sources = ["SKILL.md", "example.json", "scripts/build.py", "scripts/draft.py", "scripts/runner.py"]
 for name in sources:
     dest = plugin / "skills/api-rehearsal" / name
     dest.parent.mkdir(parents=True, exist_ok=True)

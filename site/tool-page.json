@@ -4,7 +4,7 @@
   "howToSteps": [
     {
       "title": "Share a sample",
-      "detail": "Attach a redacted API guide, OpenAPI spec or cURL example to the prompt in your assistant."
+      "detail": "Attach a redacted API guide, OpenAPI spec or cURL example to the prompt in your assistant. Without an assistant, scripts/draft.py in the repository drafts a plan from OpenAPI JSON or cURL."
     },
     {
       "title": "Review the plan",
@@ -27,6 +27,10 @@
     {
       "question": "What does the hosted MCP server do?",
       "answer": "The remote MCP validates redacted test plans and generates a downloadable Python kit. It does not run test requests against your target API. The local Python inspector sends requests only when you explicitly start its flow."
+    },
+    {
+      "question": "Can I test a server on my own computer?",
+      "answer": "Yes, with a kit built by the local skill or scripts/build.py. Use an address such as http://localhost:3000 in the plan. Any other address has to be HTTPS."
     }
   ]
 }

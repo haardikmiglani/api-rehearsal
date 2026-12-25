@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 from scripts import runner
@@ -121,3 +122,82 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual([r["state"] for r in json.loads(result.stdout)], ["Passed"] * 3)
             self.assertNotIn("demo-secret", result.stdout)
             self.assertNotIn("request", result.stdout)
+
+    def test_every_mistake_is_reported_by_name(self):
+        sample = plan()
+        sample["steps"][0]["pth"] = 1
+        sample["steps"][1]["path"] = "/items/${later}"
+        del sample["steps"][2]["status"]
+        with self.assertRaises(ValueError) as caught:
+            validate(sample)
+        self.assertRegex(str(caught.exception), r"(?s)Step 1 .*pth.*\nStep 2 .*\$\{later\}.*\nStep 3 .*status")
+
+    def test_plain_http_is_for_this_computer_only(self):
+        for origin in ["http://localhost:3000", "http://127.0.0.1", "http://[::1]:8080", "https://api.acme.dev"]:
+            validate(dict(plan(), origin=origin))
+        for origin in ["http://api.acme.dev", "http://localhost.acme.dev", "http://127.0.0.1@acme.dev", "http://localhost/", "http://user@localhost", "ftp://localhost"]:
+            with self.subTest(origin=origin), self.assertRaises(ValueError):
+                validate(dict(plan(), origin=origin))
+
+    @patch("scripts.runner.http.client.HTTPSConnection")
+    def test_form_is_encoded_and_its_secret_stays_hidden(self, connection):
+        response = MagicMock(status=200, version=11, reason="OK")
+        response.read.return_value = b"{}"
+        response.getheaders.return_value = []
+        connection.return_value.getresponse.return_value = response
+        step = dict(name="a", method="POST", path="/token", status=200, form={"secret": "${KEY}", "live": True, "n": 2})
+        runner.PLAN["steps"] = [step]
+        row = runner.run("https://example.org", {"KEY": "p&w/é 1"})[0]
+        self.assertEqual(connection.return_value.request.call_args[0][2], "secret=p%26w%2F%C3%A9+1&live=true&n=2")
+        self.assertIn("Content-Type: application/x-www-form-urlencoded", row["request"])
+        self.assertIn("secret=[hidden]&live=true", row["request"])
+        sample = plan()
+        for bad in [{"form": {"a": [1]}}, {"form": {"a": 1}, "json": {}}]:
+            sample["steps"][0] = dict(plan()["steps"][0], **bad)
+            with self.assertRaisesRegex(ValueError, "Step 1"):
+                validate(sample)
+
+    def test_patterns_cover_the_whole_value_without_printing_it(self):
+        runner.compare({"id": "ord_12"}, {"matches": {"id": r"ord_\d+"}})
+        for value in ("ord_12 private", 12, None):
+            with self.assertRaisesRegex(ValueError, "id does not match") as caught:
+                runner.compare({"id": value}, {"matches": {"id": r"ord_\d+"}})
+            self.assertNotIn("private", str(caught.exception))
+        sample = plan()
+        sample["steps"][0]["matches"] = {"id": "("}
+        with self.assertRaisesRegex(ValueError, "regular expression"):
+            validate(sample)
+
+    def test_a_saved_token_can_sign_later_requests(self):
+        sample = plan()
+        sample["steps"][0]["save"] = {"id": "items.0.id", "access_token": "items.0.id"}
+        sample["steps"][1]["headers"] = {"Authorization": "Bearer ${access_token}"}
+        validate(sample)
+        sample["steps"][1]["headers"] = {"Authorization": "Bearer abc"}
+        with self.assertRaisesRegex(ValueError, "Step 2.*placeholder"):
+            validate(sample)
+
+    def test_env_file_quotes_and_export(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(runner, "__file__", folder + "/run.py"), patch.dict(os.environ, clear=True):
+            runner.PLAN["env"] = ["A", "B", "C"]
+            Path(folder, ".env").write_text("A=\"one two\"\nexport B='x'\nC=it's\"\n", encoding="utf8")
+            self.assertEqual(runner.environment(), {"A": "one two", "B": "x", "C": "it's\""})
+
+    def test_junit_report_and_kit_gitignore(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            sample = plan()
+            sample["title"] = "Orders <&> चेक"
+            sample["steps"][1]["equals"] = {"stock": 13}
+            build(sample, root / "kit.zip")
+            with ZipFile(root / "kit.zip") as z:
+                z.extractall(root)
+            self.assertIn(".env", (root / ".gitignore").read_text())
+            run = lambda *args: subprocess.run([sys.executable, "run.py", *args], cwd=root, timeout=20, text=True, capture_output=True)
+            self.assertEqual(run("--check", "--junit", "report.xml").returncode, 1)
+            suite = ElementTree.parse(root / "report.xml").getroot()
+            self.assertEqual((suite.get("name"), suite.get("tests"), suite.get("failures"), suite.get("skipped")), (sample["title"], "3", "1", "0"))
+            self.assertIn("expected 13, received 12", suite[1][0].get("message"))
+            self.assertNotIn("Field notebook", (root / "report.xml").read_text(encoding="utf8"))
+            self.assertEqual(run("--junit", "report.xml").returncode, 2)
+            self.assertEqual(run("--check", "--junit", "missing/report.xml").returncode, 2)
